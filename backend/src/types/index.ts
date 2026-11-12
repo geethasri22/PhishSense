@@ -1,5 +1,16 @@
 export type ClassificationLevel = 'SAFE' | 'SPAM' | 'SUSPICIOUS' | 'HIGH_RISK' | 'PHISHING';
 export type SeverityLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type LayerStatus = 'SUCCESS' | 'UNAVAILABLE' | 'ERROR' | 'SKIPPED';
+export type AnalysisStatus = 'COMPLETE' | 'PARTIAL' | 'DEGRADED' | 'LOCAL_ONLY';
+
+export interface LayerResult {
+  layerName: string;
+  status: LayerStatus;
+  score: number;
+  weight: number;
+  reasons: string[];
+  error?: string;
+}
 
 export interface EmailAnalysisRequest {
   sender: string;
@@ -15,6 +26,12 @@ export interface EmailAnalysisRequest {
     size?: number;
   }>;
   messageHash?: string;
+  /** Authentication metadata — only set when legitimately available, otherwise omit */
+  authMetadata?: {
+    spf?: 'PASS' | 'FAIL' | 'SOFTFAIL' | 'NONE' | 'UNKNOWN';
+    dkim?: 'PASS' | 'FAIL' | 'NONE' | 'UNKNOWN';
+    dmarc?: 'PASS' | 'FAIL' | 'NONE' | 'UNKNOWN';
+  };
 }
 
 export interface EmailAnalysisResponse {
@@ -28,6 +45,16 @@ export interface EmailAnalysisResponse {
   recommendation: string;
   timestamp: string;
   isAiAnalyzed: boolean;
+  /** Status of the full analysis — PARTIAL/DEGRADED when any layer failed */
+  analysisStatus: AnalysisStatus;
+  /** Per-layer breakdown of detection results */
+  layerResults: LayerResult[];
+  /** Model identifiers used in this analysis */
+  modelVersions: {
+    rules: string;
+    llm?: string;
+    ml?: string;
+  };
 }
 
 export interface ApiResponse<T> {
@@ -36,3 +63,5 @@ export interface ApiResponse<T> {
   error?: string;
   timestamp: string;
 }
+
+

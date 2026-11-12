@@ -1,4 +1,4 @@
-import { SecurityAnalysisResult } from '../types/index.js';
+import { SecurityAnalysisResult, LayerResult } from '../types/index.js';
 
 export function injectSecurityBanner(container: HTMLElement, result: SecurityAnalysisResult): void {
   // Remove pre-existing banner and hover cards if present
@@ -18,6 +18,10 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
   banner.setAttribute('aria-label', 'PhishSense Security Banner');
 
   const config = getThemeConfig(result.classification);
+  const statusBadge = getStatusBadge(result.analysisStatus);
+
+  // Generate layer badges
+  const layerBadgesHtml = (result.layerResults || []).map((l) => renderLayerChip(l)).join('');
 
   banner.innerHTML = `
     <style>
@@ -39,6 +43,7 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
         justify-content: space-between;
         gap: 12px;
         margin-bottom: 10px;
+        flex-wrap: wrap;
       }
       .phishsense-badge {
         display: inline-flex;
@@ -75,6 +80,23 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
         width: ${result.riskScore}%;
         background: ${config.border};
         border-radius: 4px;
+      }
+      .phishsense-layers-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 8px 0;
+        flex-wrap: wrap;
+      }
+      .phishsense-layer-chip {
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
       }
       .phishsense-reasons {
         margin: 8px 0 12px 0;
@@ -133,10 +155,42 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
       .phishsense-btn-danger:hover {
         background: #b91c1c;
       }
+      .phishsense-btn-expand {
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+      }
+      .phishsense-btn-expand:hover {
+        background: rgba(255, 255, 255, 0.35);
+      }
       .phishsense-tag {
         font-size: 11px;
-        opacity: 0.85;
+        opacity: 0.9;
         margin-left: auto;
+      }
+      .phishsense-details-drawer {
+        display: none;
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        font-size: 12px;
+      }
+      .phishsense-details-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-top: 8px;
+      }
+      .phishsense-detail-card {
+        background: rgba(0, 0, 0, 0.25);
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+      }
+      .phishsense-detail-card h4 {
+        margin: 0 0 6px 0;
+        font-size: 12px;
+        color: #e2e8f0;
       }
     </style>
 
@@ -150,11 +204,14 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
         <div class="phishsense-score-bar-bg">
           <div class="phishsense-score-bar-fill"></div>
         </div>
+        <span style="font-size:11px; opacity:0.85;">${statusBadge}</span>
       </div>
     </div>
 
+    ${layerBadgesHtml ? `<div class="phishsense-layers-bar">${layerBadgesHtml}</div>` : ''}
+
     <div class="phishsense-hover-trigger-bar" id="phishsense-explanation-trigger">
-      💡 <span><strong>Hover Note:</strong> Hover over this email or click here to inspect detailed Phishing Red Flags & Safety Notes.</span>
+      💡 <span><strong>Threat Note:</strong> Hover over this banner or sender to inspect Phishing Red Flags & Forensic Details.</span>
     </div>
 
     <div class="phishsense-recommendation">
@@ -168,7 +225,16 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
     <div class="phishsense-actions">
       <button type="button" class="phishsense-btn" id="phishsense-btn-safe">✓ Mark as Safe</button>
       <button type="button" class="phishsense-btn phishsense-btn-danger" id="phishsense-btn-report">🚨 Report Phishing</button>
-      <span class="phishsense-tag">${result.isAiAnalyzed ? '⚡ AI-Assisted Scan' : '🛡️ Local Rule Scan'}</span>
+      <button type="button" class="phishsense-btn phishsense-btn-expand" id="phishsense-btn-toggle-details">🔍 View Layer Breakdown</button>
+      <span class="phishsense-tag">${result.isAiAnalyzed ? '⚡ Hybrid AI Pipeline' : '🛡️ Local Rule Scan'}</span>
+    </div>
+
+    <!-- Forensic Layer Details Drawer -->
+    <div class="phishsense-details-drawer" id="phishsense-details-drawer">
+      <div style="font-weight:700; margin-bottom:8px; font-size:13px; color:#f8fafc;">🔬 Hybrid Evidence Breakdown</div>
+      <div class="phishsense-details-grid">
+        ${renderForensicCards(result)}
+      </div>
     </div>
   `;
 
@@ -183,14 +249,24 @@ export function injectSecurityBanner(container: HTMLElement, result: SecurityAna
   const badgeHover = banner.querySelector('#phishsense-badge-hover');
   const safeBtn = banner.querySelector('#phishsense-btn-safe');
   const reportBtn = banner.querySelector('#phishsense-btn-report');
+  const toggleDetailsBtn = banner.querySelector('#phishsense-btn-toggle-details');
+  const detailsDrawer = banner.querySelector('#phishsense-details-drawer') as HTMLElement;
+
+  if (toggleDetailsBtn && detailsDrawer) {
+    toggleDetailsBtn.addEventListener('click', () => {
+      const isVisible = detailsDrawer.style.display === 'block';
+      detailsDrawer.style.display = isVisible ? 'none' : 'block';
+      toggleDetailsBtn.textContent = isVisible ? '🔍 View Layer Breakdown' : '✕ Hide Layer Breakdown';
+    });
+  }
 
   const showHoverCard = (e: Event) => {
     const card = document.getElementById('phishsense-hover-card');
     if (card && e.currentTarget) {
       card.style.display = 'block';
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      card.style.top = `${Math.min(window.innerHeight - 320, rect.bottom + window.scrollY + 6)}px`;
-      card.style.left = `${Math.max(20, Math.min(window.innerWidth - 420, rect.left))}px`;
+      card.style.top = `${Math.min(window.innerHeight - 360, rect.bottom + window.scrollY + 6)}px`;
+      card.style.left = `${Math.max(20, Math.min(window.innerWidth - 440, rect.left))}px`;
     }
   };
 
@@ -314,14 +390,13 @@ export function injectInboxRowRedFlag(row: HTMLElement, result: SecurityAnalysis
       createHoverExplanationCard(result);
       card = document.getElementById('phishsense-hover-card');
     } else {
-      // Refresh content
       createHoverExplanationCard(result);
       card = document.getElementById('phishsense-hover-card');
     }
     if (card && e.currentTarget) {
       card.style.display = 'block';
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      card.style.top = `${Math.min(window.innerHeight - 340, rect.bottom + window.scrollY + 6)}px`;
+      card.style.top = `${Math.min(window.innerHeight - 360, rect.bottom + window.scrollY + 6)}px`;
       card.style.left = `${Math.max(20, Math.min(window.innerWidth - 440, rect.left))}px`;
     }
   };
@@ -347,7 +422,7 @@ function createHoverExplanationCard(result: SecurityAnalysisResult): void {
     display: none;
     position: absolute;
     z-index: 999999;
-    width: 380px;
+    width: 400px;
     background: #0f172a;
     color: #f8fafc;
     border: 2px solid ${result.riskScore >= 60 ? '#ef4444' : '#f59e0b'};
@@ -362,24 +437,25 @@ function createHoverExplanationCard(result: SecurityAnalysisResult): void {
   card.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 10px;">
       <div style="font-weight: 700; color: #ef4444; font-size: 13px; display: flex; align-items: center; gap: 6px;">
-        <span>🚨 PhishSense Threat Explanation Note</span>
+        <span>🚨 PhishSense Threat Explanation</span>
       </div>
       <button id="phishsense-card-close" style="background: none; border: none; color: #94a3b8; font-weight: bold; cursor: pointer; font-size: 14px;">✕</button>
     </div>
 
     <div style="margin-bottom: 10px; padding: 8px; background: #1e293b; border-radius: 6px;">
-      <div><strong>Scanned Inbox Account:</strong> <span style="color: #38bdf8;">${escapeHtml(result.inboxAccount || 'unknown@gmail.com')}</span></div>
-      <div><strong>Flagged Sender Address:</strong> <span style="color: #f87171;">${escapeHtml(result.sender || 'unknown-sender')}</span></div>
-      <div><strong>Phishing Risk Level:</strong> <span style="font-weight: bold; color: ${result.riskScore >= 60 ? '#f87171' : '#fbbf24'};"> ${result.classification} (${result.riskScore}/100)</span></div>
+      <div><strong>Target Inbox:</strong> <span style="color: #38bdf8;">${escapeHtml(result.inboxAccount || 'unknown@gmail.com')}</span></div>
+      <div><strong>Sender Address:</strong> <span style="color: #f87171; font-weight:600;">${escapeHtml(result.sender || 'unknown-sender')}</span></div>
+      <div><strong>Classification:</strong> <span style="font-weight: bold; color: ${result.riskScore >= 60 ? '#f87171' : '#fbbf24'};"> ${result.classification} (${result.riskScore}/100)</span></div>
+      <div><strong>Detection Status:</strong> <span style="color: #a5f3fc;">${result.analysisStatus || 'COMPLETE'}</span></div>
     </div>
 
-    <div style="font-weight: 600; margin-bottom: 6px; color: #fbbf24;">🚩 Key Phishing Attack Red Flags Detected:</div>
+    <div style="font-weight: 600; margin-bottom: 6px; color: #fbbf24;">🚩 Detected Security Risk Factors:</div>
     <ul style="margin: 0 0 12px 0; padding-left: 18px; color: #cbd5e1;">
       ${result.reasons.map((r) => `<li style="margin-bottom: 4px;">${escapeHtml(r)}</li>`).join('')}
     </ul>
 
     <div style="padding: 8px; background: #450a0a; border-left: 3px solid #ef4444; border-radius: 4px; color: #fca5a5; font-weight: 500;">
-      <strong>Security Advisory:</strong> Do NOT enter passwords, click links, or reply to messages from <code>${escapeHtml(result.sender || 'this sender')}</code>.
+      <strong>Action Required:</strong> ${escapeHtml(result.recommendation)}
     </div>
   `;
 
@@ -395,6 +471,55 @@ function createHoverExplanationCard(result: SecurityAnalysisResult): void {
   card.addEventListener('mouseleave', () => {
     if (card) card.style.display = 'none';
   });
+}
+
+function renderLayerChip(layer: LayerResult): string {
+  const isOk = layer.status === 'SUCCESS';
+  const isErr = layer.status === 'ERROR';
+  const icon = isOk ? '✓' : isErr ? '✕' : 'ℹ️';
+  const color = isOk ? (layer.score >= 50 ? '#f87171' : '#4ade80') : '#94a3b8';
+  return `
+    <span class="phishsense-layer-chip" style="color:${color};">
+      <span>${icon}</span>
+      <span>${escapeHtml(layer.layerName)}: ${layer.status === 'SUCCESS' ? `${layer.score}/100` : layer.status}</span>
+    </span>
+  `;
+}
+
+function renderForensicCards(result: SecurityAnalysisResult): string {
+  if (!result.layerResults || result.layerResults.length === 0) {
+    return `<div style="grid-column: 1/-1; color:#94a3b8;">Detailed layer forensic breakdown available in PhishSense Dashboard.</div>`;
+  }
+
+  return result.layerResults
+    .map((l) => {
+      const reasonsList = (l.reasons || [])
+        .map((r) => `<li style="margin-bottom:3px; font-size:11px;">${escapeHtml(r)}</li>`)
+        .join('');
+      return `
+        <div class="phishsense-detail-card">
+          <h4>${escapeHtml(l.layerName)} (${l.status})</h4>
+          <div style="font-size:11px; margin-bottom:4px; opacity:0.85;">Score: <strong>${l.score}/100</strong> (Weight: ${(l.weight * 100).toFixed(0)}%)</div>
+          ${reasonsList ? `<ul style="margin:0; padding-left:14px; color:#cbd5e1;">${reasonsList}</ul>` : `<span style="font-size:11px; color:#94a3b8;">No anomalies flagged</span>`}
+          ${l.error ? `<div style="color:#fca5a5; font-size:10px; margin-top:4px;">Error: ${escapeHtml(l.error)}</div>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function getStatusBadge(status?: string): string {
+  switch (status) {
+    case 'COMPLETE':
+      return '🟢 Full Pipeline';
+    case 'PARTIAL':
+      return '🟡 Partial Pipeline';
+    case 'DEGRADED':
+      return '🔴 Degraded';
+    case 'LOCAL_ONLY':
+    default:
+      return '🛡️ Local Only';
+  }
 }
 
 function getThemeConfig(classification: string) {

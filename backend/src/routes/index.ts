@@ -6,6 +6,8 @@ import {
   markSafe,
   getStatistics,
   getHistory,
+  getModelStatus,
+  getEvaluationResults,
 } from '../controllers/analysis.controller.js';
 import {
   getTrustedSenders,
@@ -22,10 +24,13 @@ router.use('/health', healthRoutes);
 
 // Email Analysis & User Feedback Routes
 router.post('/analyze-email', analyzeEmail);
+router.post('/analyze', analyzeEmail); // Alias for standard analyze endpoint
 router.post('/report', reportThreat);
 router.post('/mark-safe', markSafe);
 router.get('/statistics', getStatistics);
 router.get('/history', getHistory);
+router.get('/models/status', getModelStatus);
+router.get('/evaluation/results', getEvaluationResults);
 
 // Whitelist / Blacklist Senders Routes
 router.get('/senders/trusted', getTrustedSenders);
@@ -37,4 +42,3 @@ router.post('/senders/blocked', addBlockedSender);
 router.delete('/senders/blocked', deleteBlockedSender);
 
 export default router;
-

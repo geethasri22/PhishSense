@@ -1,0 +1,34 @@
+[
+  {
+    "id": "test_orig_ham_01",
+    "sender": "security-noreply@github.com",
+    "subject": "New personal access token created",
+    "body": "A new personal access token was created on your GitHub account. If you created this token, no further action is required. You can revoke it at any time in your developer settings.",
+    "label": "ham",
+    "theme": "developer_security"
+  },
+  {
+    "id": "test_orig_ham_02",
+    "sender": "invoicing@stripe.com",
+    "subject": "Your receipt from Cloud Services LLC (Invoice #CS-4091)",
+    "body": "Thanks for your business. This email confirms payment of $49.00 for your monthly subscription. You can download a PDF copy of your receipt at stripe.com/receipts.",
+    "label": "ham",
+    "theme": "payment_receipt"
+  },
+  {
+    "id": "test_orig_phish_01",
+    "sender": "service@paypal-account-center.xyz",
+    "subject": "Your PayPal Account Access Has Been Restricted",
+    "body": "We have temporarily restricted your PayPal balance due to suspicious activity. Confirm your debit card and personal details within 24 hours to avoid permanent account closure: http://paypal.account-center.xyz/restore",
+    "label": "phishing",
+    "theme": "paypal_credential_harvest"
+  },
+  {
+    "id": "test_orig_phish_02",
+    "sender": "admin@micros0ft-portal.top",
+    "subject": "Action Required: Microsoft 365 Email Storage Limit Exceeded",
+    "body": "Your mailbox storage has reached 99.8% capacity. Incoming emails are currently being blocked. Click here to increase your mailbox quota and verify credentials: http://storage.micros0ft-portal.top/upgrade",
+    "label": "phishing",
+    "theme": "microsoft_password_expire"
+  }
+]

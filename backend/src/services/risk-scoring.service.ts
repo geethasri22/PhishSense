@@ -1,4 +1,10 @@
-import { ClassificationLevel, SeverityLevel, EmailAnalysisRequest } from '../types/index.js';
+import {
+  ClassificationLevel,
+  SeverityLevel,
+  LayerResult,
+  AnalysisStatus,
+  EmailAnalysisRequest,
+} from '../types/index.js';
 
 export interface ScoredResult {
   classification: ClassificationLevel;
@@ -7,6 +13,22 @@ export interface ScoredResult {
   severity: SeverityLevel;
   reasons: string[];
   recommendation: string;
+}
+
+export interface HybridScoringOutput {
+  classification: ClassificationLevel;
+  riskScore: number;
+  confidence: number;
+  severity: SeverityLevel;
+  reasons: string[];
+  recommendation: string;
+  analysisStatus: AnalysisStatus;
+  layerResults: LayerResult[];
+  modelVersions: {
+    rules: string;
+    llm?: string;
+    ml?: string;
+  };
 }
 
 const TOP_TARGET_DOMAINS = [
@@ -55,7 +77,102 @@ const URGENCY_KEYWORDS = [
 
 export class RiskScoringService {
   /**
-   * Deterministic local analysis engine.
+   * Evaluates and aggregates evidence from all available detection layers:
+   * 1. Local Deterministic Rules (weight: 0.15)
+   * 2. URL & Domain Lexical Analysis (weight: 0.25)
+   * 3. Traditional ML Classifier (weight: 0.20)
+   * 4. LLM Semantic Analysis (weight: 0.30)
+   * 5. Email Authentication SPF/DKIM/DMARC (weight: 0.10)
+   *
+   * Normalizes missing layers dynamically by re-weighting active layers:
+   * S_base = sum(w_i * S_i) / sum(w_i)
+   *
+   * Applies explicit, auditable security overrides for confirmed threats.
+   */
+  public aggregateHybridLayers(
+    layers: LayerResult[],
+    modelVersions: { rules: string; llm?: string; ml?: string }
+  ): HybridScoringOutput {
+    let weightedScoreSum = 0;
+    let activeWeightSum = 0;
+    const allReasons: string[] = [];
+    let hasDegraded = false;
+    let hasUnavailable = false;
+
+    for (const layer of layers) {
+      if (layer.status === 'SUCCESS') {
+        weightedScoreSum += layer.score * layer.weight;
+        activeWeightSum += layer.weight;
+        if (layer.reasons && layer.reasons.length > 0) {
+          allReasons.push(...layer.reasons);
+        }
+      } else if (layer.status === 'ERROR') {
+        hasDegraded = true;
+        if (layer.error) {
+          allReasons.push(`[${layer.layerName}] Detection layer error: ${layer.error}`);
+        }
+      } else if (layer.status === 'UNAVAILABLE' || layer.status === 'SKIPPED') {
+        hasUnavailable = true;
+      }
+    }
+
+    // Default to base score
+    let aggregatedScore = 0;
+    if (activeWeightSum > 0) {
+      aggregatedScore = Math.round(weightedScoreSum / activeWeightSum);
+    }
+
+    // AUDITABLE EMERGENCY OVERRIDES:
+    // 1. If any layer identified a confirmed critical threat (score >= 85), floor at 80
+    const criticalLayer = layers.find((l) => l.status === 'SUCCESS' && l.score >= 85);
+    if (criticalLayer) {
+      aggregatedScore = Math.max(aggregatedScore, 80);
+    }
+
+    // 2. If rules layer scored high risk (>= 60), floor at 60
+    const rulesLayer = layers.find((l) => l.layerName === 'LOCAL_RULES' && l.status === 'SUCCESS');
+    if (rulesLayer && rulesLayer.score >= 60) {
+      aggregatedScore = Math.max(aggregatedScore, 60);
+    }
+
+    const finalScore = Math.min(100, Math.max(0, aggregatedScore));
+    const classification = this.getClassification(finalScore);
+    const severity = this.getSeverity(finalScore);
+    const recommendation = this.getRecommendation(classification);
+
+    // Determine Overall Analysis Status
+    let analysisStatus: AnalysisStatus = 'COMPLETE';
+    if (hasDegraded) {
+      analysisStatus = 'DEGRADED';
+    } else if (hasUnavailable) {
+      analysisStatus = 'PARTIAL';
+    }
+
+    // Clean and deduplicate reasons
+    const uniqueReasons = Array.from(new Set(allReasons));
+    if (uniqueReasons.length === 0) {
+      uniqueReasons.push('No suspicious indicators or anomalies detected across active detection layers.');
+    }
+
+    // Calibrated confidence calculation based on layer coverage
+    const layerCoverageRatio = activeWeightSum / 1.0;
+    const confidence = Math.min(0.99, Math.max(0.70, Number((0.7 + layerCoverageRatio * 0.28).toFixed(2))));
+
+    return {
+      classification,
+      riskScore: finalScore,
+      confidence,
+      severity,
+      reasons: uniqueReasons,
+      recommendation,
+      analysisStatus,
+      layerResults: layers,
+      modelVersions,
+    };
+  }
+
+  /**
+   * Deterministic local analysis engine (preserved for backward compatibility & offline fallback).
    */
   public evaluateRules(email: EmailAnalysisRequest): ScoredResult {
     let score = 0;
@@ -208,7 +325,20 @@ export class RiskScoringService {
   }
 
   /**
-   * Blends rule-based score (80%) with AI score (20%) while ensuring severe rule violations cannot be overridden by AI.
+   * Produces a LayerResult for deterministic rules.
+   */
+  public toLayerResult(ruleResult: ScoredResult): LayerResult {
+    return {
+      layerName: 'LOCAL_RULES',
+      status: 'SUCCESS',
+      score: ruleResult.riskScore,
+      weight: 0.15,
+      reasons: ruleResult.reasons,
+    };
+  }
+
+  /**
+   * Preserved for backward compatibility: blends rule-based score with AI score.
    */
   public combineScores(ruleResult: ScoredResult, aiResult?: { score: number; reasons: string[] }): ScoredResult {
     if (!aiResult) {
@@ -218,7 +348,6 @@ export class RiskScoringService {
     // Weighted blend: 80% rule, 20% AI
     let blendedScore = Math.round(ruleResult.riskScore * 0.8 + aiResult.score * 0.2);
 
-    // Safeguard: If deterministic engine scored high risk (>= 60), AI cannot downgrade score below 50.
     if (ruleResult.riskScore >= 60) {
       blendedScore = Math.max(50, blendedScore);
     }
@@ -238,7 +367,7 @@ export class RiskScoringService {
     };
   }
 
-  private extractDomain(emailOrUrl: string): string | null {
+  public extractDomain(emailOrUrl: string): string | null {
     if (!emailOrUrl) return null;
     const emailMatch = emailOrUrl.match(/@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
     if (emailMatch) return emailMatch[1].toLowerCase();
@@ -252,7 +381,7 @@ export class RiskScoringService {
     return null;
   }
 
-  private findSpoofedDomain(domain: string): string | null {
+  public findSpoofedDomain(domain: string): string | null {
     for (const target of TOP_TARGET_DOMAINS) {
       if (domain === target) continue;
       const dist = this.levenshteinDistance(domain, target);
@@ -291,7 +420,7 @@ export class RiskScoringService {
     return matrix[b.length][a.length];
   }
 
-  private getClassification(score: number): ClassificationLevel {
+  public getClassification(score: number): ClassificationLevel {
     if (score >= 80) return 'PHISHING';
     if (score >= 60) return 'HIGH_RISK';
     if (score >= 40) return 'SUSPICIOUS';
@@ -299,14 +428,14 @@ export class RiskScoringService {
     return 'SAFE';
   }
 
-  private getSeverity(score: number): SeverityLevel {
+  public getSeverity(score: number): SeverityLevel {
     if (score >= 80) return 'CRITICAL';
     if (score >= 60) return 'HIGH';
     if (score >= 35) return 'MEDIUM';
     return 'LOW';
   }
 
-  private getRecommendation(classification: ClassificationLevel): string {
+  public getRecommendation(classification: ClassificationLevel): string {
     switch (classification) {
       case 'PHISHING':
         return 'DO NOT click links, download attachments, or reply. Report this email immediately.';

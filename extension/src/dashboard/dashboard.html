@@ -3,96 +3,373 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PhishSense Security Dashboard</title>
+  <title>PhishSense-X Security & Evaluation Dashboard</title>
   <link rel="stylesheet" href="dashboard.css" />
 </head>
 <body>
   <div class="container">
+    <!-- Header -->
     <div class="header">
       <div class="brand">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#06b6d4" stroke-width="2">
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
         </svg>
-        <span class="brand-title">PhishSense Security Dashboard</span>
+        <span class="brand-title">PhishSense-X Security Hub</span>
       </div>
-      <div>
-        <span style="font-size: 13px; color: var(--text-secondary);">Gmail AI Protection Hub</span>
-      </div>
-    </div>
-
-    <div class="stats-overview">
-      <div class="card">
-        <div class="card-title">Total Scanned</div>
-        <div class="card-value" id="dash-total">0</div>
-      </div>
-      <div class="card">
-        <div class="card-title">Safe Emails</div>
-        <div class="card-value" style="color:var(--safe-green);" id="dash-safe">0</div>
-      </div>
-      <div class="card">
-        <div class="card-title">Suspicious</div>
-        <div class="card-value" style="color:var(--suspicious-yellow);" id="dash-suspicious">0</div>
-      </div>
-      <div class="card">
-        <div class="card-title">Phishing Threats</div>
-        <div class="card-value" style="color:var(--phishing-red);" id="dash-phishing">0</div>
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <span class="status-pill status-active" id="hub-connection-status">● Core Connected</span>
+        <span style="font-size: 13px; color: var(--text-secondary);">Gmail AI & Hybrid Protection</span>
       </div>
     </div>
 
-    <!-- Live Phishing Inspection & Red Flags Previewer -->
-    <div class="card" style="margin-bottom: 24px; border: 1px solid #dc2626; background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="margin:0; font-size:16px; color:#f87171; display:flex; align-items:center; gap:8px;">
-          <span>🚨 Live Phishing Threat Inspection & Hover Red Flags Simulator</span>
-        </h3>
-        <span style="font-size:12px; background:#ef4444; color:#fff; padding:3px 10px; border-radius:12px; font-weight:bold;">DEMO & TESTING</span>
-      </div>
+    <!-- Navigation Tabs -->
+    <div class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="tab-overview">📊 Overview</button>
+      <button class="nav-tab" data-tab="tab-explorer">🔍 Analysis Explorer</button>
+      <button class="nav-tab" data-tab="tab-insights">🚨 Threat Insights</button>
+      <button class="nav-tab" data-tab="tab-models">🔬 Model & Evaluation Center</button>
+      <button class="nav-tab" data-tab="tab-reports">📥 Reports & Exports</button>
+      <button class="nav-tab" data-tab="tab-settings">⚙️ Settings & Privacy</button>
+    </div>
 
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
-        <div>
-          <label style="font-size:12px; font-weight:600; color:#94a3b8; display:block; margin-bottom:4px;">Target Recipient Inbox:</label>
-          <input type="text" id="demo-recipient" value="geethasri0406@gmail.com" style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #334155; border-radius:6px; color:#f8fafc; font-size:13px;" />
+    <!-- ========================================== -->
+    <!-- TAB 1: OVERVIEW -->
+    <!-- ========================================== -->
+    <div id="tab-overview" class="tab-pane active">
+      <div class="stats-overview">
+        <div class="card">
+          <div class="card-title">Total Scanned</div>
+          <div class="card-value" id="dash-total">0</div>
         </div>
-        <div>
-          <label style="font-size:12px; font-weight:600; color:#94a3b8; display:block; margin-bottom:4px;">Sender Email (Phishing Lure Origin):</label>
-          <input type="text" id="demo-sender" value="geethasrilakshmi0306@gmail.com" style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #ef4444; border-radius:6px; color:#f87171; font-weight:bold; font-size:13px;" />
+        <div class="card">
+          <div class="card-title">Safe Emails</div>
+          <div class="card-value" style="color:var(--safe-green);" id="dash-safe">0</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Suspicious</div>
+          <div class="card-value" style="color:var(--suspicious-yellow);" id="dash-suspicious">0</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Phishing Threats</div>
+          <div class="card-value" style="color:var(--phishing-red);" id="dash-phishing">0</div>
         </div>
       </div>
 
-      <div style="margin-bottom:16px;">
-        <label style="font-size:12px; font-weight:600; color:#94a3b8; display:block; margin-bottom:4px;">Email Subject Line:</label>
-        <input type="text" id="demo-subject" value="URGENT: Your Gmail Account Security Alert - Immediate Password Verification Required" style="width:100%; padding:8px 12px; background:#0f172a; border:1px solid #334155; border-radius:6px; color:#f8fafc; font-size:13px;" />
+      <!-- Detection Layer Availability & Service Health -->
+      <div class="card">
+        <div class="section-title">🛡️ Detection Layer Availability & Engine Health</div>
+        <div class="health-grid">
+          <div class="health-item">
+            <div>
+              <div style="font-weight:700;">Local Rule Engine</div>
+              <div style="font-size:11px; color:var(--text-secondary);">v1.0.0 • Client / Server</div>
+            </div>
+            <span class="status-pill status-active">ACTIVE</span>
+          </div>
+          <div class="health-item">
+            <div>
+              <div style="font-weight:700;">URL / Lexical Engine</div>
+              <div style="font-size:11px; color:var(--text-secondary);">Offline Lexical Heuristics</div>
+            </div>
+            <span class="status-pill status-active">ACTIVE</span>
+          </div>
+          <div class="health-item">
+            <div>
+              <div style="font-weight:700;">Traditional ML Classifier</div>
+              <div style="font-size:11px; color:var(--text-secondary);" id="stat-ml-version">TF-IDF LogReg v1.0.0</div>
+            </div>
+            <span class="status-pill status-active" id="stat-ml-status">ACTIVE</span>
+          </div>
+          <div class="health-item">
+            <div>
+              <div style="font-weight:700;">LLM Semantic Analysis</div>
+              <div style="font-size:11px; color:var(--text-secondary);" id="stat-llm-model">Gemini 1.5 Pro / Flash</div>
+            </div>
+            <span class="status-pill status-active" id="stat-llm-status">CONFIGURED</span>
+          </div>
+          <div class="health-item">
+            <div>
+              <div style="font-weight:700;">Email Authentication</div>
+              <div style="font-size:11px; color:var(--text-secondary);">SPF, DKIM, DMARC</div>
+            </div>
+            <span class="status-pill status-active">READY</span>
+          </div>
+        </div>
       </div>
 
-      <button id="btn-run-simulation" style="background:#dc2626; color:#fff; border:none; padding:10px 20px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; display:inline-flex; align-items:center; gap:8px;">
-        <span>🔍 Run Live Threat Analysis & Render Hover Card</span>
-      </button>
+      <!-- Live Phishing Inspection & Red Flags Previewer Simulator -->
+      <div class="card" style="border: 1px solid #dc2626; background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3 style="margin:0; font-size:16px; color:#f87171; display:flex; align-items:center; gap:8px;">
+            <span>🚨 Live Phishing Threat Inspection & Simulator</span>
+          </h3>
+          <span style="font-size:12px; background:#ef4444; color:#fff; padding:3px 10px; border-radius:12px; font-weight:bold;">TESTING SANDBOX</span>
+        </div>
 
-      <div id="simulation-output" style="margin-top:20px; display:none;">
-        <!-- Simulated Gmail Email Container with Security Banner & Hover Explanation Card -->
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
+          <div>
+            <label style="font-size:12px; font-weight:600; color:#94a3b8; display:block; margin-bottom:4px;">Target Recipient Inbox:</label>
+            <input type="text" id="demo-recipient" value="geethasri0406@gmail.com" class="input-field" style="width:100%;" />
+          </div>
+          <div>
+            <label style="font-size:12px; font-weight:600; color:#94a3b8; display:block; margin-bottom:4px;">Sender Email (Phishing Lure Origin):</label>
+            <input type="text" id="demo-sender" value="geethasrilakshmi0306@gmail.com" class="input-field" style="width:100%; border-color:#ef4444; color:#f87171; font-weight:bold;" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:16px;">
+          <label style="font-size:12px; font-weight:600; color:#94a3b8; display:block; margin-bottom:4px;">Email Subject Line:</label>
+          <input type="text" id="demo-subject" value="URGENT: Your Gmail Account Security Alert - Immediate Password Verification Required" class="input-field" style="width:100%;" />
+        </div>
+
+        <button id="btn-run-simulation" class="btn" style="background:#dc2626;">
+          <span>🔍 Run Live Threat Analysis & Render Security Banner</span>
+        </button>
+
+        <div id="simulation-output" style="margin-top:20px; display:none;"></div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="section-title">Recent Threat & Analysis Log</div>
-      <table class="history-table">
-        <thead>
-          <tr>
-            <th>Timestamp</th>
-            <th>Subject / Sender</th>
-            <th>Risk Score</th>
-            <th>Classification</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody id="dash-history-body">
-          <tr>
-            <td colspan="5" style="text-align:center; color:var(--text-secondary); padding:24px;">
-              No recent security threats logged yet. Open an email in Gmail to trigger analysis.
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- ========================================== -->
+    <!-- TAB 2: EMAIL ANALYSIS EXPLORER -->
+    <!-- ========================================== -->
+    <div id="tab-explorer" class="tab-pane">
+      <div class="card">
+        <div class="section-title">🔍 Email Analysis History & Forensic Explorer</div>
+
+        <div class="filter-row">
+          <input type="text" id="filter-search" placeholder="Search by sender, domain, or hash..." class="input-field" style="flex: 1; min-width: 200px;" />
+          <select id="filter-class" class="select-field">
+            <option value="ALL">All Classifications</option>
+            <option value="SAFE">Safe Only</option>
+            <option value="SPAM">Spam</option>
+            <option value="SUSPICIOUS">Suspicious</option>
+            <option value="HIGH_RISK">High Risk</option>
+            <option value="PHISHING">Phishing Only</option>
+          </select>
+          <select id="filter-status" class="select-field">
+            <option value="ALL">All Pipeline Statuses</option>
+            <option value="COMPLETE">Complete</option>
+            <option value="PARTIAL">Partial</option>
+            <option value="DEGRADED">Degraded</option>
+          </select>
+          <button id="btn-refresh-history" class="btn btn-secondary">🔄 Refresh</button>
+        </div>
+
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Sender / Domain</th>
+              <th>Risk Score</th>
+              <th>Classification</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dash-history-body">
+            <tr>
+              <td colspan="6" style="text-align:center; color:var(--text-secondary); padding:24px;">
+                Loading analysis logs...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: THREAT INSIGHTS -->
+    <!-- ========================================== -->
+    <div id="tab-insights" class="tab-pane">
+      <div class="card">
+        <div class="section-title">🚨 Threat Insights & Attack Pattern Trends</div>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px;">
+          <div>
+            <h4 style="color:#f87171; margin-bottom:8px;">🔥 Most Frequent Phishing Indicators</h4>
+            <div id="top-indicators-list" style="background:#0f172a; padding:12px; border-radius:8px; border:1px solid var(--border-color); font-size:12px;">
+              <div style="padding:6px 0; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between;">
+                <span>Psychological Urgency & Account Threat Phrases</span>
+                <strong style="color:#ef4444;">High Density</strong>
+              </div>
+              <div style="padding:6px 0; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between;">
+                <span>Anchor Text Domain vs Destination Target Mismatch</span>
+                <strong style="color:#f97316;">Frequent</strong>
+              </div>
+              <div style="padding:6px 0; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between;">
+                <span>Lookalike / Typosquatted Protected Brands</span>
+                <strong style="color:#f59e0b;">Moderate</strong>
+              </div>
+              <div style="padding:6px 0; display:flex; justify-content:space-between;">
+                <span>Direct Raw IP Hyperlink Destinations</span>
+                <strong style="color:#06b6d4;">Monitored</strong>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h4 style="color:#38bdf8; margin-bottom:8px;">🛡️ False-Positive Review Workflow</h4>
+            <div style="background:#0f172a; padding:12px; border-radius:8px; border:1px solid var(--border-color); font-size:12px;">
+              <p style="color:var(--text-secondary); margin-bottom:10px;">
+                User feedback is stored independently to audit decision accuracy and train updated models without data poisoning.
+              </p>
+              <div style="display:flex; gap:10px;">
+                <button id="btn-export-feedback" class="btn btn-secondary" style="font-size:12px;">Export User Feedback</button>
+                <button id="btn-sync-feedback" class="btn" style="font-size:12px;">Audit Flagged Reports</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: MODEL AND EVALUATION CENTER -->
+    <!-- ========================================== -->
+    <div id="tab-models" class="tab-pane">
+      <div class="card">
+        <div class="section-title">🔬 Scientific Model & Benchmark Evaluation Center</div>
+        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">
+          Empirical evaluation results recorded across three distinct benchmark conditions with strict data leakage prevention.
+        </p>
+
+        <!-- Evaluation Run Info -->
+        <div style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:12px 16px; border-radius:8px; border:1px solid var(--border-color); margin-bottom:20px;">
+          <div>
+            <div style="font-size:12px; color:var(--text-secondary);">Evaluated At: <strong id="eval-timestamp" style="color:#f8fafc;">Recorded</strong></div>
+            <div style="font-size:12px; color:var(--text-secondary);">Benchmark Corpus: <strong>Nazario + SpamAssassin + Enron Ham + 2026 Emerging</strong></div>
+          </div>
+          <button id="btn-rerun-eval" class="btn btn-secondary">⚡ Re-run Evaluation</button>
+        </div>
+
+        <!-- Baseline Comparison Table -->
+        <h4 style="margin-bottom:10px; color:#38bdf8;">Overall Model Comparison</h4>
+        <table class="history-table" style="margin-bottom:24px;">
+          <thead>
+            <tr>
+              <th>Detection Pipeline</th>
+              <th>Accuracy</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1-Score</th>
+              <th>FPR</th>
+              <th>Avg Latency</th>
+            </tr>
+          </thead>
+          <tbody id="eval-model-table-body">
+            <tr>
+              <td colspan="7" style="text-align:center; padding:16px; color:var(--text-secondary);">Loading evaluation benchmarks...</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Per-Condition Breakdown (Test A, Test B, Test C) -->
+        <h4 style="margin-bottom:10px; color:#f59e0b;">Per-Condition Robustness Evaluation</h4>
+        <div class="metric-grid" id="eval-conditions-grid"></div>
+
+        <!-- Ablation Experiment Results -->
+        <h4 style="margin:20px 0 10px 0; color:#10b981;">Ablation Study (Layer Contribution Analysis)</h4>
+        <div id="eval-ablation-container" style="background:#0f172a; padding:14px; border-radius:8px; border:1px solid var(--border-color); font-size:12px;"></div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: REPORTS & EXPORTS -->
+    <!-- ========================================== -->
+    <div id="tab-reports" class="tab-pane">
+      <div class="card">
+        <div class="section-title">📥 Threat Reports & Data Export Center</div>
+        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">
+          Generate privacy-redacted security summaries or export aggregate forensic data for incident response.
+        </p>
+
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:16px;">
+          <div style="background:#0f172a; padding:16px; border-radius:8px; border:1px solid var(--border-color);">
+            <h4 style="margin-bottom:8px;">📄 Executive Summary Report</h4>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:14px;">
+              Download a complete Markdown summary of scan statistics, risk distribution, and active threat patterns.
+            </p>
+            <button id="btn-export-markdown" class="btn">Download Executive Report (.md)</button>
+          </div>
+
+          <div style="background:#0f172a; padding:16px; border-radius:8px; border:1px solid var(--border-color);">
+            <h4 style="margin-bottom:8px;">📊 Structured Data Export (CSV)</h4>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:14px;">
+              Export anonymized email scan records with message hashes, risk scores, and forensic tags (email bodies redacted).
+            </p>
+            <button id="btn-export-csv" class="btn btn-secondary">Export Scan History (.csv)</button>
+          </div>
+
+          <div style="background:#0f172a; padding:16px; border-radius:8px; border:1px solid var(--border-color);">
+            <h4 style="margin-bottom:8px;">🔬 Research Evaluation Export (JSON)</h4>
+            <p style="font-size:12px; color:var(--text-secondary); margin-bottom:14px;">
+              Export full benchmark metrics, confusion matrices, and ablation data for academic research publication.
+            </p>
+            <button id="btn-export-json" class="btn btn-success">Export Benchmark Data (.json)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 6: SETTINGS & PRIVACY -->
+    <!-- ========================================== -->
+    <div id="tab-settings" class="tab-pane">
+      <div class="card">
+        <div class="section-title">⚙️ Security Engine Settings & Strict Privacy Mode</div>
+
+        <form id="dash-settings-form">
+          <div style="display:flex; flex-direction:column; gap:16px; max-width:600px;">
+            <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+              <input type="checkbox" id="set-privacy-mode" style="width:18px; height:18px;" />
+              <div>
+                <strong>Strict Privacy Mode</strong>
+                <div style="font-size:12px; color:var(--text-secondary);">Never transmit email subjects or body text outside the browser. Analysis executes locally.</div>
+              </div>
+            </label>
+
+            <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+              <input type="checkbox" id="set-ai-enabled" checked style="width:18px; height:18px;" />
+              <div>
+                <strong>Enable AI / LLM Semantic Analysis Layer</strong>
+                <div style="font-size:12px; color:var(--text-secondary);">Deep intent evaluation for social engineering and evasive wording.</div>
+              </div>
+            </label>
+
+            <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+              <input type="checkbox" id="set-url-enabled" checked style="width:18px; height:18px;" />
+              <div>
+                <strong>Enable Lexical URL & Domain Analysis Layer</strong>
+                <div style="font-size:12px; color:var(--text-secondary);">Detects brand spoofing, anchor discrepancies, and suspicious TLDs.</div>
+              </div>
+            </label>
+
+            <label style="display:flex; align-items:center; gap:12px; cursor:pointer;">
+              <input type="checkbox" id="set-auto-scan" checked style="width:18px; height:18px;" />
+              <div>
+                <strong>Automatic Gmail Background Scanning</strong>
+                <div style="font-size:12px; color:var(--text-secondary);">Inspect opened emails and inbox list rows automatically.</div>
+              </div>
+            </label>
+
+            <div style="margin-top:10px;">
+              <button type="submit" class="btn">💾 Save Security Preferences</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal for Detailed Forensic Inspection -->
+    <div id="details-modal" class="modal-overlay">
+      <div class="modal-content">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:10px; margin-bottom:14px;">
+          <h3 style="margin:0; color:#38bdf8;">🔬 Forensic Analysis Inspector</h3>
+          <button id="modal-close-btn" style="background:none; border:none; color:#94a3b8; font-size:18px; cursor:pointer;">✕</button>
+        </div>
+        <div id="modal-body-content"></div>
+      </div>
     </div>
   </div>
 

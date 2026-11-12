@@ -1,0 +1,31 @@
+{
+  "model_name": "PhishSense-TFIDF-LogReg-v1",
+  "model_version": "1.0.0",
+  "trained_at": "2026-10-29T05:15:32.980761+00:00",
+  "algorithm": "LogisticRegression (L2, lbfgs, balanced) + TF-IDF (1,2 n-grams)",
+  "training_samples_count": 16,
+  "classes": [
+    "ham",
+    "phishing"
+  ],
+  "vocabulary_size": 761,
+  "in_sample_accuracy": 1.0,
+  "in_sample_f1": 1.0,
+  "top_phishing_indicators": [
+    "__url__",
+    "account",
+    "password",
+    "your",
+    "electronic",
+    "to",
+    "urgent",
+    "we",
+    "immediately",
+    "document",
+    "click",
+    "banking",
+    "verify your",
+    "verify",
+    "notice"
+  ]
+}

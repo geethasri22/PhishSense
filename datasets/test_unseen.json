@@ -1,0 +1,34 @@
+[
+  {
+    "id": "test_unseen_01",
+    "sender": "billing@openai-ai-credits-portal.xyz",
+    "subject": "Notice: 50,000 Free Generative AI API Credits Expire Today",
+    "body": "Congratulations! Your developer workspace was granted 50,000 complimentary LLM tokens. To claim your credit allotment before forfeiture at midnight, verify your API developer credentials and organization ID at http://openai.ai-credits-portal.xyz/claim",
+    "label": "phishing",
+    "theme": "generative_ai_credits_scam"
+  },
+  {
+    "id": "test_unseen_02",
+    "sender": "workspace-sync@notion-collaboration-share.com",
+    "subject": "Sarah shared confidential team database 'Q4 Executive Compensation' with you",
+    "body": "You have been granted restricted viewing privileges for a private Notion team workspace database. To unlock encrypted content, authenticate through your enterprise SSO provider: http://notion.collaboration-share.com/auth-sso",
+    "label": "phishing",
+    "theme": "collaborative_docs_impersonation"
+  },
+  {
+    "id": "test_unseen_03",
+    "sender": "validator@metamask-sync-protocol.top",
+    "subject": "URGENT: RPC Node Migration Required to Prevent Wallet Key Invalidation",
+    "body": "Ethereum mainnet hard fork requires all browser extension wallets to synchronize their cryptographic RPC connection. Connect your 12-word recovery secret phrase immediately: http://metamask.sync-protocol.top/rpc-sync",
+    "label": "phishing",
+    "theme": "web3_wallet_seed_theft"
+  },
+  {
+    "id": "test_unseen_04",
+    "sender": "security@cloudflare-zero-trust-gate.link",
+    "subject": "Zero Trust Access: WireGuard VPN Device Certificate Expired",
+    "body": "Your remote corporate device has lost mutual TLS authentication with the Cloudflare Zero Trust gateway. Re-enroll your hardware token and corporate password to restore VPN tunnel connectivity: http://cloudflare.zero-trust-gate.link/enroll",
+    "label": "phishing",
+    "theme": "zero_trust_vpn_lure"
+  }
+]

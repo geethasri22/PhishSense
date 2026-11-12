@@ -1,0 +1,38 @@
+[
+  {
+    "id": "test_rephrase_01",
+    "sender": "compliance-officer@secure-fin-update.com",
+    "subject": "Important Account Governance Update \u2014 Action Required by Close of Business",
+    "body": "Our security protocol flagged anomalous geographic access signals regarding your digital payment wallet. To prevent complete administrative disruption of your available balance, please authenticate your profile through our compliance gateway: http://192.168.1.100/compliance-gateway",
+    "label": "phishing",
+    "theme": "paypal_credential_harvest_rephrased",
+    "original_ref": "phish_001"
+  },
+  {
+    "id": "test_rephrase_02",
+    "sender": "cloud-infrastructure@advisory-services.net",
+    "subject": "Notice Regarding Enterprise Identity Lifecycle Policy",
+    "body": "In accordance with revised corporate authentication standards, your active workspace token requires re-authorization before the standard rotation interval concludes. Retain your current identity authentication here: http://workspace.advisory-services.net/retain-auth",
+    "label": "phishing",
+    "theme": "microsoft_password_expire_rephrased",
+    "original_ref": "phish_002"
+  },
+  {
+    "id": "test_rephrase_03",
+    "sender": "dispatch@billing-inquiries-resolution.com",
+    "subject": "Inquiry regarding status of recurring entertainment billing profile",
+    "body": "We experienced an unexpected processing error when renewing your household entertainment privileges for the current cycle. To maintain uninterrupted access to our catalog, kindly review and re-input your billing credentials on our secure gateway: http://portal.billing-inquiries-resolution.com/update",
+    "label": "phishing",
+    "theme": "streaming_billing_rephrased",
+    "original_ref": "phish_005"
+  },
+  {
+    "id": "test_rephrase_04",
+    "sender": "records@enterprise-notary-sign.info",
+    "subject": "Electronic Documentation Dispatch Notice Ref #98124",
+    "body": "A critical contractual instrument requiring your prompt formal execution has been staged in our electronic vault. Access will terminate upon timer expiration. Authenticate your identity to execute the agreement: http://sign.enterprise-notary-sign.info/auth",
+    "label": "phishing",
+    "theme": "docusign_spoof_rephrased",
+    "original_ref": "phish_007"
+  }
+]

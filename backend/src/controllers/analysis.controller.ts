@@ -2,12 +2,20 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { RiskScoringService } from '../services/risk-scoring.service.js';
 import { AiAnalysisService } from '../services/ai-analysis.service.js';
+import { UrlAnalysisService } from '../services/url-analysis.service.js';
+import { MlAnalysisService } from '../services/ml-analysis.service.js';
+import { AuthAnalysisService } from '../services/auth-analysis.service.js';
 import { DatabaseService } from '../services/database.service.js';
 import { ApiResponse, EmailAnalysisRequest, EmailAnalysisResponse } from '../types/index.js';
 import crypto from 'crypto';
+import path from 'path';
+import fs from 'fs';
 
 const riskScoringService = new RiskScoringService();
 const aiAnalysisService = new AiAnalysisService();
+const urlAnalysisService = new UrlAnalysisService();
+const mlAnalysisService = new MlAnalysisService();
+const authAnalysisService = new AuthAnalysisService();
 const databaseService = new DatabaseService();
 
 const EmailAnalysisSchema = z.object({
@@ -15,8 +23,21 @@ const EmailAnalysisSchema = z.object({
   subject: z.string().default(''),
   body: z.string().default(''),
   links: z.array(z.object({ text: z.string(), href: z.string() })).default([]),
-  attachments: z.array(z.object({ filename: z.string(), mimeType: z.string().optional(), size: z.number().optional() })).default([]),
+  attachments: z.array(
+    z.object({
+      filename: z.string(),
+      mimeType: z.string().optional(),
+      size: z.number().optional(),
+    })
+  ).default([]),
   messageHash: z.string().optional(),
+  authMetadata: z
+    .object({
+      spf: z.enum(['PASS', 'FAIL', 'SOFTFAIL', 'NONE', 'UNKNOWN']).optional(),
+      dkim: z.enum(['PASS', 'FAIL', 'NONE', 'UNKNOWN']).optional(),
+      dmarc: z.enum(['PASS', 'FAIL', 'NONE', 'UNKNOWN']).optional(),
+    })
+    .optional(),
 });
 
 export async function analyzeEmail(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -27,31 +48,58 @@ export async function analyzeEmail(req: Request, res: Response, next: NextFuncti
       validated.messageHash ||
       crypto.createHash('sha256').update(`${validated.sender}_${validated.subject}`).digest('hex');
 
-    // 1. Evaluate deterministic rule engine
+    // Layer 1: Deterministic rule engine
     const ruleResult = riskScoringService.evaluateRules(validated);
+    const ruleLayer = riskScoringService.toLayerResult(ruleResult);
 
-    // 2. Evaluate optional AI analysis
+    // Layer 2: URL & Domain lexical analysis
+    const urlResult = urlAnalysisService.analyzeLinks(validated.links);
+    const urlLayer = urlAnalysisService.toLayerResult(urlResult);
+
+    // Layer 3: Traditional ML statistical classifier
+    const mlResult = await mlAnalysisService.predict(validated);
+    const mlLayer = mlAnalysisService.toLayerResult(mlResult);
+
+    // Layer 4: LLM semantic analysis
     const aiResult = await aiAnalysisService.analyze(validated);
+    const aiLayer = aiAnalysisService.toLayerResult(aiResult);
 
-    // 3. Combine scores
-    const finalResult = riskScoringService.combineScores(ruleResult, aiResult || undefined);
+    // Layer 5: Email authentication analysis (SPF / DKIM / DMARC)
+    const authResult = authAnalysisService.analyze(validated);
+    const authLayer = authAnalysisService.toLayerResult(authResult);
 
-    const isAiAnalyzed = aiResult !== null;
+    const layers = [ruleLayer, urlLayer, mlLayer, aiLayer, authLayer];
+
+    const mlMeta = mlAnalysisService.getMetadata();
+    const modelVersions = {
+      rules: '1.0.0',
+      llm: aiResult?.modelId || undefined,
+      ml: mlMeta?.modelVersion || '1.0.0',
+    };
+
+    // Centralized evidence-based risk scoring & decision engine
+    const hybridResult = riskScoringService.aggregateHybridLayers(layers, modelVersions);
+
+    const isAiAnalyzed = aiLayer.status === 'SUCCESS';
 
     const responsePayload: EmailAnalysisResponse = {
       messageHash,
-      classification: finalResult.classification,
-      riskScore: finalResult.riskScore,
-      confidence: finalResult.confidence,
-      severity: finalResult.severity,
-      reasons: finalResult.reasons,
-      recommendation: finalResult.recommendation,
+      classification: hybridResult.classification,
+      riskScore: hybridResult.riskScore,
+      confidence: hybridResult.confidence,
+      severity: hybridResult.severity,
+      reasons: hybridResult.reasons,
+      recommendation: hybridResult.recommendation,
       timestamp: new Date().toISOString(),
       isAiAnalyzed,
+      analysisStatus: hybridResult.analysisStatus,
+      layerResults: hybridResult.layerResults,
+      modelVersions: hybridResult.modelVersions,
     };
 
-    // Save to database/memory async
-    const recordId = await databaseService.saveAnalysis(responsePayload, validated.sender);
+    // Persist to database/memory fallback
+    const senderDomain = riskScoringService.extractDomain(validated.sender) || validated.sender;
+    const recordId = await databaseService.saveAnalysis(responsePayload, senderDomain);
     responsePayload.id = recordId;
 
     const response: ApiResponse<EmailAnalysisResponse> = {
@@ -134,3 +182,62 @@ export async function getHistory(req: Request, res: Response, next: NextFunction
     next(error);
   }
 }
+
+export async function getModelStatus(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const mlMeta = mlAnalysisService.getMetadata();
+    res.status(200).json({
+      success: true,
+      data: {
+        rules: { version: '1.0.0', status: 'ACTIVE' },
+        urlEngine: { version: '1.0.0', status: 'ACTIVE' },
+        mlClassifier: {
+          status: mlMeta ? 'ACTIVE' : 'UNAVAILABLE',
+          metadata: mlMeta,
+        },
+        llm: {
+          status: process.env.AI_API_KEY ? 'CONFIGURED' : 'UNCONFIGURED',
+          provider: process.env.AI_PROVIDER || 'gemini',
+          model: process.env.AI_MODEL || 'gemini-1.5-pro',
+        },
+      },
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getEvaluationResults(_req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const evalPath = path.resolve(process.cwd(), 'evaluation', 'results.json');
+    const parentEvalPath = path.resolve(process.cwd(), '..', 'evaluation', 'results.json');
+    let results: unknown = null;
+    if (fs.existsSync(evalPath)) {
+      results = JSON.parse(fs.readFileSync(evalPath, 'utf-8'));
+    } else if (fs.existsSync(parentEvalPath)) {
+      results = JSON.parse(fs.readFileSync(parentEvalPath, 'utf-8'));
+    }
+
+    if (!results) {
+      res.status(200).json({
+        success: true,
+        data: {
+          status: 'PENDING',
+          message: 'Evaluation results not yet generated. Run python evaluation/run_eval.py',
+        },
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      data: results,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
