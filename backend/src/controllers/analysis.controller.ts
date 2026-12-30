@@ -5,8 +5,22 @@ import { AiAnalysisService } from '../services/ai-analysis.service.js';
 import { UrlAnalysisService } from '../services/url-analysis.service.js';
 import { MlAnalysisService } from '../services/ml-analysis.service.js';
 import { AuthAnalysisService } from '../services/auth-analysis.service.js';
+import { AttachmentAnalysisService } from '../services/attachment-analysis.service.js';
+import { QrAnalysisService } from '../services/qr-analysis.service.js';
+import { WebpageAnalysisService } from '../services/webpage-analysis.service.js';
+import { AssistantService, ThreatIntelService } from '../services/assistant.service.js';
 import { DatabaseService } from '../services/database.service.js';
-import { ApiResponse, EmailAnalysisRequest, EmailAnalysisResponse } from '../types/index.js';
+import {
+  ApiResponse,
+  EmailAnalysisRequest,
+  EmailAnalysisResponse,
+  WebpageAnalysisRequest,
+  WebpageAnalysisResponse,
+  AssistantChatRequest,
+  AssistantChatResponse,
+  ThreatLookupRequest,
+  ThreatLookupResponse,
+} from '../types/index.js';
 import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
@@ -16,6 +30,11 @@ const aiAnalysisService = new AiAnalysisService();
 const urlAnalysisService = new UrlAnalysisService();
 const mlAnalysisService = new MlAnalysisService();
 const authAnalysisService = new AuthAnalysisService();
+const attachmentAnalysisService = new AttachmentAnalysisService();
+const qrAnalysisService = new QrAnalysisService();
+const webpageAnalysisService = new WebpageAnalysisService();
+const assistantService = new AssistantService();
+const threatIntelService = new ThreatIntelService();
 const databaseService = new DatabaseService();
 
 const EmailAnalysisSchema = z.object({
@@ -28,6 +47,7 @@ const EmailAnalysisSchema = z.object({
       filename: z.string(),
       mimeType: z.string().optional(),
       size: z.number().optional(),
+      base64Content: z.string().optional(),
     })
   ).default([]),
   messageHash: z.string().optional(),
@@ -68,7 +88,14 @@ export async function analyzeEmail(req: Request, res: Response, next: NextFuncti
     const authResult = authAnalysisService.analyze(validated);
     const authLayer = authAnalysisService.toLayerResult(authResult);
 
+    // Layer 6: Attachment Security inspection
+    const attachResult = attachmentAnalysisService.analyzeAttachments(validated.attachments);
+    const attachLayer = attachmentAnalysisService.toLayerResult(attachResult);
+
     const layers = [ruleLayer, urlLayer, mlLayer, aiLayer, authLayer];
+    if (validated.attachments && validated.attachments.length > 0) {
+      layers.push(attachLayer);
+    }
 
     const mlMeta = mlAnalysisService.getMetadata();
     const modelVersions = {
@@ -95,6 +122,7 @@ export async function analyzeEmail(req: Request, res: Response, next: NextFuncti
       analysisStatus: hybridResult.analysisStatus,
       layerResults: hybridResult.layerResults,
       modelVersions: hybridResult.modelVersions,
+      attachmentFindings: attachResult.findings,
     };
 
     // Persist to database/memory fallback
@@ -109,6 +137,199 @@ export async function analyzeEmail(req: Request, res: Response, next: NextFuncti
     };
 
     res.status(200).json(response);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function analyzeAttachmentStandalone(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const schema = z.object({
+      filename: z.string().min(1),
+      mimeType: z.string().optional(),
+      size: z.number().optional(),
+      sizeBytes: z.number().optional(),
+      base64Content: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    const output = attachmentAnalysisService.analyzeAttachments([
+      {
+        filename: parsed.filename,
+        mimeType: parsed.mimeType,
+        size: parsed.size ?? parsed.sizeBytes,
+        base64Content: parsed.base64Content,
+      },
+    ]);
+    res.status(200).json({
+      success: true,
+      data: output.findings[0] || {
+        filename: parsed.filename,
+        riskScore: 0,
+        reasons: [],
+        isSafe: true,
+        extractedUrls: [],
+      },
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function analyzeQrStandalone(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const schema = z.object({
+      source: z.string().default('image/attachment'),
+      decodedContent: z.string().optional(),
+      qrPayload: z.string().optional(),
+    });
+    const parsed = schema.parse(req.body);
+    const content = parsed.decodedContent ?? parsed.qrPayload ?? '';
+    const output = qrAnalysisService.analyzeQrPayload(parsed.source, content);
+    res.status(200).json({
+      success: true,
+      data: output,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- WebFrame Endpoints ---
+
+export async function analyzeWebUrl(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const schema = z.object({ url: z.string().url('A valid URL is required') });
+    const { url } = schema.parse(req.body);
+
+    const parsedUrl = new URL(url);
+    const hostname = parsedUrl.hostname;
+
+    const result = await webpageAnalysisService.analyzeWebpage({
+      url,
+      hostname,
+      pageTitle: hostname,
+      visibleText: '',
+      links: [],
+      forms: [],
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function analyzeWebPage(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const schema = z.object({
+      url: z.string().url(),
+      hostname: z.string().min(1).optional(),
+      pageTitle: z.string().optional(),
+      title: z.string().optional(),
+      visibleText: z.string().optional(),
+      links: z
+        .array(
+          z.union([
+            z.object({ text: z.string(), href: z.string() }),
+            z.string().transform((href) => ({ text: href, href })),
+          ])
+        )
+        .default([]),
+      forms: z
+        .array(
+          z.object({
+            action: z.string().default(''),
+            method: z.string().optional(),
+            hasPasswordField: z.boolean().default(false),
+            hasCreditCardField: z.boolean().optional(),
+            inputTypes: z.array(z.string()).optional(),
+            inputNames: z.array(z.string()).optional(),
+          })
+        )
+        .default([]),
+    });
+
+    const parsed = schema.parse(req.body);
+    const derivedHostname = parsed.hostname || new URL(parsed.url).hostname;
+    const validated: WebpageAnalysisRequest = {
+      url: parsed.url,
+      hostname: derivedHostname,
+      pageTitle: parsed.pageTitle ?? parsed.title,
+      visibleText: parsed.visibleText,
+      links: parsed.links,
+      forms: parsed.forms.map((f) => ({
+        action: f.action,
+        method: f.method,
+        hasPasswordField: f.hasPasswordField,
+        hasCreditCardField: f.hasCreditCardField,
+        inputTypes: f.inputTypes ?? f.inputNames ?? [],
+      })),
+    };
+    const result: WebpageAnalysisResponse = await webpageAnalysisService.analyzeWebpage(validated);
+
+    res.status(200).json({
+      success: true,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- AI Assistant Endpoint ---
+
+export async function chatAssistant(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const schema = z.object({
+      query: z.string().min(1, 'Query cannot be empty'),
+      contextType: z.enum(['EMAIL', 'WEBPAGE', 'GENERAL']).default('GENERAL'),
+      contextData: z
+        .object({
+          classification: z.string().optional(),
+          riskScore: z.number().optional(),
+          reasons: z.array(z.string()).optional(),
+          senderOrUrl: z.string().optional(),
+        })
+        .optional(),
+    });
+
+    const validated: AssistantChatRequest = schema.parse(req.body);
+    const reply: AssistantChatResponse = assistantService.generateAnswer(validated);
+
+    res.status(200).json({
+      success: true,
+      data: reply,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// --- Threat Intelligence Lookup Endpoint ---
+
+export async function lookupThreat(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const schema = z.object({
+      target: z.string().min(1, 'Target domain/URL is required'),
+      type: z.enum(['DOMAIN', 'URL', 'IP']).default('DOMAIN'),
+    });
+
+    const validated: ThreatLookupRequest = schema.parse(req.body);
+    const lookup: ThreatLookupResponse = threatIntelService.lookup(validated);
+
+    res.status(200).json({
+      success: true,
+      data: lookup,
+      timestamp: new Date().toISOString(),
+    });
   } catch (error) {
     next(error);
   }
@@ -240,4 +461,3 @@ export async function getEvaluationResults(_req: Request, res: Response, next: N
     next(error);
   }
 }
-

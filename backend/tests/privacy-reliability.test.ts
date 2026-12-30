@@ -1,4 +1,5 @@
 import { createApp } from '../src/app';
+import { pool } from '../src/database/db';
 import http from 'http';
 
 describe('Privacy, Security, and Reliability Tests', () => {
@@ -16,8 +17,9 @@ describe('Privacy, Security, and Reliability Tests', () => {
     });
   });
 
-  afterAll((done) => {
-    server.close(done);
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await pool.end().catch(() => undefined);
   });
 
   it('should successfully analyze minimal email payload without crashing', async () => {

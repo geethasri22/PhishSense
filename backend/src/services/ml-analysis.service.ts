@@ -91,7 +91,9 @@ export class MlAnalysisService {
           isSettled = true;
           try {
             child.kill();
-          } catch (_) {}
+          } catch {
+            // Process may have already exited before timeout cleanup
+          }
           resolve({
             status: 'UNAVAILABLE',
             prediction: 'UNKNOWN',

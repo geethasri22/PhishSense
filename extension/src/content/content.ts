@@ -14,7 +14,7 @@ function detectInboxAccount(): string {
   const accountLink = document.querySelector<HTMLAnchorElement>('a[href*="/u/"][aria-label*="@"]');
   if (accountLink) {
     const label = accountLink.getAttribute('aria-label') || '';
-    const match = label.match(/([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
+    const match = label.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
     if (match) return match[1];
   }
 
@@ -22,7 +22,7 @@ function detectInboxAccount(): string {
   const profileImg = document.querySelector<HTMLImageElement>('img[alt][src*="googleusercontent"]');
   if (profileImg) {
     const alt = profileImg.getAttribute('alt') || '';
-    const match = alt.match(/([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})/);
+    const match = alt.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/);
     if (match) return match[1];
   }
 
@@ -31,10 +31,12 @@ function detectInboxAccount(): string {
     // Gmail bakes the signed-in address into the page source as a JS variable
     const scripts = document.querySelectorAll<HTMLScriptElement>('script');
     for (const s of scripts) {
-      const m = s.textContent?.match(/"(([a-zA-Z0-9._%+\-]+@gmail\.com))"/)?.[2];
+      const m = s.textContent?.match(/"(([a-zA-Z0-9._%+-]+@gmail\.com))"/)?.[2];
       if (m) return m;
     }
-  } catch (_) {}
+  } catch {
+    // DOM script inspection may be restricted on some Gmail frames
+  }
 
   return 'unknown@gmail.com';
 }

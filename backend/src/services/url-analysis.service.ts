@@ -265,6 +265,11 @@ export class UrlAnalysisService {
       reasons.push(`[URL] ${unusualPortCount} link(s) use unusual non-standard ports (HEURISTIC).`);
     }
 
+    if (httpCount > 0) {
+      score += 10;
+      reasons.push(`[URL] ${httpCount} link(s) use unencrypted HTTP instead of HTTPS (HEURISTIC).`);
+    }
+
     return {
       score: Math.min(100, Math.max(0, score)),
       findings,

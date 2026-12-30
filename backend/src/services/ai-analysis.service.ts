@@ -50,7 +50,7 @@ export class AiAnalysisService {
    * Returns analysisStatus='UNAVAILABLE' if key not configured.
    */
   public async analyze(email: EmailAnalysisRequest): Promise<AiAnalysisOutput | null> {
-    if (!config.aiApiKey) {
+    if (!config.aiApiKey || config.aiApiKey === 'your_ai_api_key_here') {
       return {
         score: 0,
         classification: 'SAFE',

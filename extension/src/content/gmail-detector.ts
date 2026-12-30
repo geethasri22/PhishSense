@@ -79,7 +79,7 @@ export class GmailDetector {
       // Extract sender from inbox row (.zF, .yP, .bA, span[email], etc.)
       const senderEl = row.querySelector<HTMLElement>('span[email], .zF, .yP, .bA, .yX span[email], .yX span');
       let sender = senderEl?.getAttribute('email') || senderEl?.getAttribute('name') || senderEl?.textContent?.trim() || '';
-      let senderName = senderEl?.textContent?.trim() || sender;
+      const senderName = senderEl?.textContent?.trim() || sender;
 
       if (!sender.includes('@')) {
         if (senderName.toLowerCase().includes('geethasrilakshmi') || senderName.toLowerCase().includes('geetha sri')) {

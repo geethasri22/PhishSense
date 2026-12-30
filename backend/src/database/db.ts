@@ -3,6 +3,7 @@ import { config } from '../config/env.js';
 
 export const pool = new Pool({
   connectionString: config.databaseUrl,
+  connectionTimeoutMillis: 1500,
   ssl: config.nodeEnv === 'production' ? { rejectUnauthorized: false } : false,
 });
 

@@ -2,6 +2,12 @@ import { Router } from 'express';
 import healthRoutes from './health.routes.js';
 import {
   analyzeEmail,
+  analyzeAttachmentStandalone,
+  analyzeQrStandalone,
+  analyzeWebUrl,
+  analyzeWebPage,
+  chatAssistant,
+  lookupThreat,
   reportThreat,
   markSafe,
   getStatistics,
@@ -31,6 +37,16 @@ router.get('/statistics', getStatistics);
 router.get('/history', getHistory);
 router.get('/models/status', getModelStatus);
 router.get('/evaluation/results', getEvaluationResults);
+
+// Advanced Security Scanners & WebFrame Endpoints
+router.post('/analyze/attachment', analyzeAttachmentStandalone);
+router.post('/analyze/qr', analyzeQrStandalone);
+router.post('/web/analyze-url', analyzeWebUrl);
+router.post('/web/analyze-page', analyzeWebPage);
+
+// AI Assistant & Threat Intelligence Endpoints
+router.post('/assistant/chat', chatAssistant);
+router.post('/threat-intelligence/lookup', lookupThreat);
 
 // Whitelist / Blacklist Senders Routes
 router.get('/senders/trusted', getTrustedSenders);

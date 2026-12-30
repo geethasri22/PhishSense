@@ -24,6 +24,7 @@ export interface EmailAnalysisRequest {
     filename: string;
     mimeType?: string;
     size?: number;
+    base64Content?: string;
   }>;
   messageHash?: string;
   /** Authentication metadata — only set when legitimately available, otherwise omit */
@@ -55,6 +56,88 @@ export interface EmailAnalysisResponse {
     llm?: string;
     ml?: string;
   };
+  attachmentFindings?: Array<{
+    filename: string;
+    riskScore: number;
+    reasons: string[];
+    isSafe: boolean;
+    extractedUrls?: string[];
+  }>;
+  qrFindings?: Array<{
+    source: string;
+    decodedUrl?: string;
+    urlAnalysis?: {
+      score: number;
+      reasons: string[];
+    };
+  }>;
+}
+
+// --- WebFrame & Webpage Analysis Interfaces ---
+
+export interface WebpageAnalysisRequest {
+  url: string;
+  hostname: string;
+  pageTitle?: string;
+  visibleText?: string;
+  links?: Array<{ text: string; href: string }>;
+  forms?: Array<{
+    action: string;
+    method?: string;
+    hasPasswordField: boolean;
+    hasCreditCardField?: boolean;
+    inputTypes: string[];
+  }>;
+}
+
+export interface WebpageAnalysisResponse {
+  id?: string;
+  url: string;
+  hostname: string;
+  classification: ClassificationLevel;
+  riskScore: number;
+  confidence: number;
+  severity: SeverityLevel;
+  reasons: string[];
+  recommendation: string;
+  timestamp: string;
+  analysisStatus: AnalysisStatus;
+  layerResults: LayerResult[];
+  formFindings?: string[];
+  brandSpoofFindings?: string[];
+  llmFindings?: string[];
+}
+
+export interface AssistantChatRequest {
+  query: string;
+  contextType?: 'EMAIL' | 'WEBPAGE' | 'GENERAL';
+  contextData?: {
+    classification?: string;
+    riskScore?: number;
+    reasons?: string[];
+    senderOrUrl?: string;
+    reputation?: string;
+  };
+}
+
+export interface AssistantChatResponse {
+  answer: string;
+  groundedFacts: string[];
+  suggestedAction: string;
+  timestamp: string;
+}
+
+export interface ThreatLookupRequest {
+  target: string;
+  type?: 'DOMAIN' | 'URL' | 'IP';
+}
+
+export interface ThreatLookupResponse {
+  target: string;
+  reputation: 'CLEAN' | 'SUSPICIOUS' | 'MALICIOUS' | 'UNKNOWN';
+  categories: string[];
+  riskScore: number;
+  reasons: string[];
 }
 
 export interface ApiResponse<T> {
@@ -63,5 +146,3 @@ export interface ApiResponse<T> {
   error?: string;
   timestamp: string;
 }
-
-

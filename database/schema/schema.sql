@@ -86,3 +86,22 @@ CREATE TABLE IF NOT EXISTS statistics (
 INSERT INTO statistics (id, total_scanned, safe_count, spam_count, suspicious_count, high_risk_count, phishing_count, reports_count, marked_safe_count)
 VALUES (1, 0, 0, 0, 0, 0, 0, 0, 0)
 ON CONFLICT (id) DO NOTHING;
+
+-- WebFrame & Standalone Scan History Table
+CREATE TABLE IF NOT EXISTS webpage_analysis (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    url TEXT NOT NULL,
+    domain VARCHAR(255),
+    title TEXT,
+    classification VARCHAR(50) NOT NULL CHECK (classification IN ('SAFE', 'SPAM', 'SUSPICIOUS', 'HIGH_RISK', 'PHISHING')),
+    risk_score INT NOT NULL CHECK (risk_score >= 0 AND risk_score <= 100),
+    confidence NUMERIC(3,2) NOT NULL CHECK (confidence >= 0.00 AND confidence <= 1.00),
+    severity VARCHAR(20) NOT NULL CHECK (severity IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
+    reasons JSONB NOT NULL DEFAULT '[]',
+    recommendation TEXT NOT NULL,
+    threat_intel JSONB,
+    scanned_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_webpage_analysis_url ON webpage_analysis(url);
+CREATE INDEX IF NOT EXISTS idx_webpage_analysis_scanned ON webpage_analysis(scanned_at DESC);

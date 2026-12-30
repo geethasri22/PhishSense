@@ -121,7 +121,7 @@ async function handleMarkSafe(hash: string): Promise<boolean> {
       body: JSON.stringify({ messageHash: hash }),
     });
   } catch (err) {
-    console.debug('[PhishSense Background] Sync mark-safe endpoint error:', err);
+    console.warn('[PhishSense Background] Sync mark-safe endpoint error:', err);
   }
 
   return true;
@@ -146,7 +146,7 @@ async function handleReportPhishing(hash: string): Promise<boolean> {
       body: JSON.stringify({ messageHash: hash, target: 'BOTH' }),
     });
   } catch (err) {
-    console.debug('[PhishSense Background] Sync report endpoint error:', err);
+    console.warn('[PhishSense Background] Sync report endpoint error:', err);
   }
 
   return true;
